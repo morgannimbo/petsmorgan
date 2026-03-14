@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+<title>PETSMORGAN STORE</title>
+
+<style>
+
+body{
+margin:0;
+font-family:Arial;
+background:linear-gradient(270deg,#000000,#001f3f,#0074D9,#00d4ff);
+background-size:800% 800%;
+animation:bg 18s infinite;
+color:white;
+}
+
+@keyframes bg{
+0%{background-position:0% 50%}
+50%{background-position:100% 50%}
+100%{background-position:0% 50%}
+}
+
+header{
+background:black;
+padding:15px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+}
+
+button{
+background:#00ffc3;
+border:none;
+padding:8px 15px;
+border-radius:5px;
+cursor:pointer;
+margin:3px;
+}
+
+button:hover{
+background:#00d9ff;
+}
+
+.container{
+padding:20px;
+}
+
+.card{
+background:#111;
+padding:15px;
+margin:10px;
+border-radius:10px;
+width:220px;
+display:inline-block;
+text-align:center;
+box-shadow:0 0 15px #00ffc3;
+}
+
+.legendary{box-shadow:0 0 20px gold}
+.rare{box-shadow:0 0 20px blue}
+.mythic{box-shadow:0 0 20px purple}
+
+input,select{
+padding:8px;
+margin:5px;
+border-radius:5px;
+border:none;
+}
+
+#loginPage{
+text-align:center;
+margin-top:120px;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<header>
+
+<h2>PETSMORGAN STORE</h2>
+
+<div>
+<button onclick="openPage('market')">Marketplace</button>
+<button onclick="openPage('inventory')">Inventory</button>
+<button onclick="openPage('topup')">TopUp</button>
+<button onclick="openPage('admin')">Admin</button>
+<button onclick="logout()">Logout</button>
+</div>
+
+</header>
+
+<!-- LOGIN -->
+
+<div id="loginPage">
+
+<h2>Login</h2>
+
+<input id="loginUser" placeholder="Username"><br>
+<input id="loginPass" type="password" placeholder="Password"><br>
+
+<button onclick="login()">Login</button>
+
+<h3>Register</h3>
+
+<input id="regUser" placeholder="Username"><br>
+<input id="regPass" placeholder="Password"><br>
+
+<button onclick="register()">Register</button>
+
+</div>
+
+<!-- MARKET -->
+
+<div class="container" id="marketPage" style="display:none">
+
+<h2>Marketplace</h2>
+
+Saldo: <span id="money">0</span>
+
+<br><br>
+
+<input id="search" placeholder="Search pet..." onkeyup="loadPets()">
+
+<div id="petGrid"></div>
+
+</div>
+
+<!-- INVENTORY -->
+
+<div class="container" id="inventoryPage" style="display:none">
+
+<h2>Inventory</h2>
+
+<div id="invGrid"></div>
+
+</div>
+
+<!-- TOPUP -->
+
+<div class="container" id="topupPage" style="display:none">
+
+<h2>TopUp Saldo</h2>
+
+<input id="topAmount" placeholder="Jumlah TopUp">
+
+<select id="bankMethod">
+<option>Bank BCA</option>
+<option>Bank Mandiri</option>
+<option>DANA</option>
+<option>OVO</option>
+<option>QRIS</option>
+</select>
+
+<input id="proof" placeholder="Link bukti transfer (optional)">
+
+<button onclick="requestTopup()">Create Invoice</button>
+
+<h3>Riwayat Transaksi</h3>
+
+<div id="history"></div>
+
+</div>
+
+<!-- ADMIN -->
+
+<div class="container" id="adminPage" style="display:none">
+
+<h2>Admin Panel</h2>
+
+<input id="petName" placeholder="Pet Name">
+<input id="petPrice" placeholder="Price">
+<input id="petImg" placeholder="Image URL">
+
+<select id="petRarity">
+<option>Common</option>
+<option>Rare</option>
+<option>Legendary</option>
+<option>Mythic</option>
+</select>
+
+<input id="petStock" placeholder="Stock">
+
+<button onclick="addPet()">Add Pet</button>
+
+<h3>Payment Requests</h3>
+
+<div id="topupList"></div>
+
+</div>
+
+<script>
+
+let pets=JSON.parse(localStorage.getItem("pets"))||[]
+let topups=JSON.parse(localStorage.getItem("topups"))||[]
+
+let isAdmin=false
+let currentUser=""
+
+function openPage(p){
+
+["marketPage","inventoryPage","topupPage","adminPage"].forEach(x=>{
+document.getElementById(x).style.display="none"
+})
+
+if(p=="market"){
+marketPage.style.display="block"
+loadPets()
+updateMoney()
+}
+
+if(p=="inventory"){
+inventoryPage.style.display="block"
+loadInventory()
+}
+
+if(p=="topup"){
+topupPage.style.display="block"
+loadHistory()
+}
+
+if(p=="admin"){
+
+if(!isAdmin){
+alert("Admin only")
+return
+}
+
+adminPage.style.display="block"
+loadTopups()
+
+}
+
+}
+
+function register(){
+
+let u=regUser.value
+let p=regPass.value
+
+localStorage.setItem(u,p)
+localStorage.setItem("money_"+u,1000)
+
+alert("Register berhasil")
+
+}
+
+function login(){
+
+let user=loginUser.value
+let pass=loginPass.value
+
+if(user=="ADMIN" && pass=="JURAGANADAM17"){
+
+isAdmin=true
+currentUser="ADMIN"
+
+loginPage.style.display="none"
+
+openPage("market")
+
+return
+}
+
+let saved=localStorage.getItem(user)
+
+if(saved==pass){
+
+currentUser=user
+loginPage.style.display="none"
+
+openPage("market")
+
+}else{
+
+alert("Login gagal")
+
+}
+
+}
+
+function logout(){
+location.reload()
+}
+
+function updateMoney(){
+
+let m=localStorage.getItem("money_"+currentUser)||0
+money.innerText=m
+
+}
+
+function requestTopup(){
+
+let amount=parseInt(topAmount.value)
+let method=bankMethod.value
+let proof=proof.value
+
+let invoice="INV"+Date.now()
+
+topups.push({
+invoice:invoice,
+user:currentUser,
+amount:amount,
+method:method,
+proof:proof,
+status:"WAITING"
+})
+
+localStorage.setItem("topups",JSON.stringify(topups))
+
+alert("Invoice dibuat: "+invoice)
+
+loadHistory()
+
+}
+
+function loadHistory(){
+
+history.innerHTML=""
+
+topups.forEach(t=>{
+
+if(t.user==currentUser){
+
+let div=document.createElement("div")
+
+div.innerHTML=`
+Invoice: ${t.invoice} |
+Amount: ${t.amount} |
+Method: ${t.method} |
+Status: ${t.status}
+`
+
+history.appendChild(div)
+
+}
+
+})
+
+}
+
+function loadTopups(){
+
+topupList.innerHTML=""
+
+topups.forEach((t,i)=>{
+
+if(t.status=="WAITING"){
+
+let div=document.createElement("div")
+
+div.innerHTML=`
+
+Invoice: ${t.invoice}<br>
+User: ${t.user}<br>
+Amount: ${t.amount}<br>
+Method: ${t.method}<br>
+Proof: ${t.proof}<br>
+
+<button onclick="approveTopup(${i})">Approve</button>
+
+`
+
+topupList.appendChild(div)
+
+}
+
+})
+
+}
+
+function approveTopup(i){
+
+let t=topups[i]
+
+let m=parseInt(localStorage.getItem("money_"+t.user)||0)
+
+m+=t.amount
+
+localStorage.setItem("money_"+t.user,m)
+
+topups[i].status="PAID"
+
+localStorage.setItem("topups",JSON.stringify(topups))
+
+loadTopups()
+
+}
+
+function addPet(){
+
+let name=petName.value
+let price=parseInt(petPrice.value)
+let img=petImg.value
+let rarity=petRarity.value
+let stock=parseInt(petStock.value)
+
+pets.push({name,price,img,rarity,stock})
+
+localStorage.setItem("pets",JSON.stringify(pets))
+
+loadPets()
+
+}
+
+function deletePet(i){
+
+pets.splice(i,1)
+
+localStorage.setItem("pets",JSON.stringify(pets))
+
+loadPets()
+
+}
+
+function buyPet(i){
+
+let m=parseInt(localStorage.getItem("money_"+currentUser)||0)
+
+if(m<pets[i].price){
+alert("Saldo tidak cukup")
+return
+}
+
+m-=pets[i].price
+
+localStorage.setItem("money_"+currentUser,m)
+
+let inv=JSON.parse(localStorage.getItem("inv_"+currentUser)||"[]")
+
+inv.push(pets[i])
+
+localStorage.setItem("inv_"+currentUser,JSON.stringify(inv))
+
+pets[i].stock--
+
+if(pets[i].stock<=0) pets.splice(i,1)
+
+localStorage.setItem("pets",JSON.stringify(pets))
+
+updateMoney()
+loadPets()
+
+}
+
+function loadPets(){
+
+petGrid.innerHTML=""
+
+let searchValue=search.value.toLowerCase()
+
+pets.forEach((p,i)=>{
+
+if(!p.name.toLowerCase().includes(searchValue)) return
+
+let div=document.createElement("div")
+
+div.className="card "+p.rarity.toLowerCase()
+
+let del=""
+
+if(isAdmin){
+del=`<button onclick="deletePet(${i})" style="background:red">Delete</button>`
+}
+
+div.innerHTML=`
+
+<img src="${p.img}" width="150">
+
+<h3>${p.name}</h3>
+
+<p>${p.rarity}</p>
+
+<p>Price: ${p.price}</p>
+
+<p>Stock: ${p.stock}</p>
+
+<button onclick="buyPet(${i})">Buy</button>
+
+${del}
+
+`
+
+petGrid.appendChild(div)
+
+})
+
+}
+
+function loadInventory(){
+
+let inv=JSON.parse(localStorage.getItem("inv_"+currentUser)||"[]")
+
+invGrid.innerHTML=""
+
+inv.forEach(p=>{
+
+let div=document.createElement("div")
+
+div.className="card"
+
+div.innerHTML=`
+
+<img src="${p.img}" width="150">
+
+<h3>${p.name}</h3>
+
+<p>${p.rarity}</p>
+
+`
+
+invGrid.appendChild(div)
+
+})
+
+}
+
+</script>
+
+</body>
+</html>
